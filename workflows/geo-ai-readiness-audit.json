@@ -1,0 +1,278 @@
+{
+  "name": "GEO & AI Search Readiness Batch Audit and Lead Routing (Apify)",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## GEO & AI Search Readiness Audit Pipeline\n\n### How it works\nTakes a list of company or client domains, audits them with the `bbird923/geo-ai-readiness-batch-auditor` Apify Actor (zero LLM tokens, pure HTTP + DNS), and routes prospects with clear AI-visibility gaps (`outreachPriorityScore >= 65`) into a priority outreach queue.\n\nEach audited domain returns 15 deterministic GEO signals: 14-bot `robots.txt` access rules (`GPTBot`, `OAI-SearchBot`, `ClaudeBot`, `PerplexityBot`, `Google-Extended`, etc.), `/llms.txt` and `/llms-full.txt` spec compliance, client-side JS-only SPA shell detection, JSON-LD entity and `sameAs` counts, XML sitemap freshness, DNS DMARC posture, public emails, and a factual `outreachHook`.\n\n### Setup\n1. Grab an Apify API token (free tier works for testing): https://apify.com/bbird923/geo-ai-readiness-batch-auditor\n2. Open **Audit GEO AI Readiness via Apify** and configure a **Header Auth** credential:\n   - Name: `Authorization`\n   - Value: `Bearer YOUR_APIFY_API_TOKEN`\n3. Swap the sample domains in **Set Prospect Domains & Agency Focus** or feed rows from Google Sheets / HubSpot / Clay.\n4. Attach your CRM, Google Sheets, Slack, or cold-email tool to the two final Set nodes.\n\n### Customization\n- Change `agencyPersona` between `geo_seo_agency`, `saas_content_agency`, `ecommerce_geo`, or `general`.\n- Lower `maxGeoScore` (for example `70`) in the HTTP Request body if you only want under-optimized sites returned.",
+        "height": 560,
+        "width": 430,
+        "color": 3
+      },
+      "id": "geo-sticky-overview",
+      "name": "Sticky Note - Overview",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [-290, 40]
+    },
+    {
+      "parameters": {
+        "content": "### Step 1: Triggers & Domain Batch\nRun on demand for client prospect lists or enable the weekly schedule to monitor ongoing GEO visibility changes.",
+        "height": 340,
+        "width": 460,
+        "color": 7
+      },
+      "id": "geo-sticky-step1",
+      "name": "Sticky Note - Step 1",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [180, 140]
+    },
+    {
+      "parameters": {
+        "content": "### Step 2: Run 15-Signal GEO Audit\nCalls `bbird923/geo-ai-readiness-batch-auditor` on Apify (pay-per-event, $4 / 1,000 sites). Checks AI crawler blocks, `/llms.txt`, JS shells, and JSON-LD.",
+        "height": 340,
+        "width": 320,
+        "color": 7
+      },
+      "id": "geo-sticky-step2",
+      "name": "Sticky Note - Step 2",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [670, 140]
+    },
+    {
+      "parameters": {
+        "content": "### Step 3: Filter & Route by GEO Gap Urgency\nKeeps valid audit results (`status === \"ok\"`), separates urgent GEO prospects (`outreachPriorityScore >= 65`) from warm leads, and outputs flat CRM-ready rows.",
+        "height": 420,
+        "width": 740,
+        "color": 7
+      },
+      "id": "geo-sticky-step3",
+      "name": "Sticky Note - Step 3",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [1020, 100]
+    },
+    {
+      "parameters": {},
+      "id": "geo-manual-1",
+      "name": "Run Manually",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [220, 260]
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "weeks",
+              "triggerAtDay": [1],
+              "triggerAtHour": 9
+            }
+          ]
+        }
+      },
+      "id": "geo-schedule-1b",
+      "name": "Weekly Monday Trigger",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [220, 380],
+      "disabled": true
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "domains-list",
+              "name": "domains",
+              "value": "={{ ['stripe.com', 'figma.com', 'npr.org'] }}",
+              "type": "array"
+            },
+            {
+              "id": "persona",
+              "name": "agencyPersona",
+              "value": "geo_seo_agency",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "geo-set-targets-2",
+      "name": "Set Prospect Domains & Agency Focus",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [440, 310]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.apify.com/v2/acts/bbird923~geo-ai-readiness-batch-auditor/run-sync-get-dataset-items",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"domains\": {{ JSON.stringify($json.domains) }},\n  \"agencyPersona\": \"{{ $json.agencyPersona }}\",\n  \"minOutreachPriority\": 0,\n  \"maxGeoScore\": 100,\n  \"checkLlmsFullTxt\": true,\n  \"checkSitemap\": true,\n  \"checkContactPage\": true,\n  \"checkDnsEmailAuth\": true\n}",
+        "options": {
+          "timeout": 120000
+        }
+      },
+      "id": "geo-apify-3",
+      "name": "Audit GEO AI Readiness via Apify",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [760, 310]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "status-ok",
+              "leftValue": "={{ $json.status }}",
+              "rightValue": "ok",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "geo-filter-4",
+      "name": "Keep Reachable Audited Domains",
+      "type": "n8n-nodes-base.filter",
+      "typeVersion": 2,
+      "position": [1070, 310]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "urgent-geo",
+              "leftValue": "={{ $json.outreachPriorityScore }}",
+              "rightValue": 65,
+              "operator": {
+                "type": "number",
+                "operation": "gte"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "geo-route-5",
+      "name": "Route Urgent GEO Gaps vs Warm",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [1290, 310]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            { "id": "h1", "name": "priority", "value": "URGENT_GEO_OUTREACH", "type": "string" },
+            { "id": "h2", "name": "domain", "value": "={{ $json.domain }}", "type": "string" },
+            { "id": "h3", "name": "primaryEmail", "value": "={{ $json.primaryEmail }}", "type": "string" },
+            { "id": "h4", "name": "geoReadinessScore", "value": "={{ $json.geoReadinessScore }}", "type": "number" },
+            { "id": "h5", "name": "geoGrade", "value": "={{ $json.geoGrade }}", "type": "string" },
+            { "id": "h6", "name": "outreachPriorityScore", "value": "={{ $json.outreachPriorityScore }}", "type": "number" },
+            { "id": "h7", "name": "blockedAiSearchBots", "value": "={{ ($json.blockedAiSearchBots || []).join(', ') }}", "type": "string" },
+            { "id": "h8", "name": "hasLlmsTxt", "value": "={{ $json.hasLlmsTxt }}", "type": "boolean" },
+            { "id": "h9", "name": "llmsTxtCompliant", "value": "={{ $json.llmsTxtCompliant }}", "type": "boolean" },
+            { "id": "h10", "name": "isJsOnlyShell", "value": "={{ $json.isJsOnlyShell }}", "type": "boolean" },
+            { "id": "h11", "name": "visibleWordCount", "value": "={{ $json.visibleWordCount }}", "type": "number" },
+            { "id": "h12", "name": "schemaTypes", "value": "={{ ($json.schemaTypes || []).join(', ') }}", "type": "string" },
+            { "id": "h13", "name": "geoGapFlags", "value": "={{ ($json.geoGapFlags || []).join(', ') }}", "type": "string" },
+            { "id": "h14", "name": "outreachHook", "value": "={{ $json.outreachHook }}", "type": "string" },
+            { "id": "h15", "name": "pitchAngle", "value": "={{ $json.recommendedPitchAngle }}", "type": "string" }
+          ]
+        },
+        "options": {}
+      },
+      "id": "geo-format-hot-6",
+      "name": "Format Urgent GEO Outreach Row",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [1530, 220]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            { "id": "w1", "name": "priority", "value": "WARM_GEO_MONITOR", "type": "string" },
+            { "id": "w2", "name": "domain", "value": "={{ $json.domain }}", "type": "string" },
+            { "id": "w3", "name": "primaryEmail", "value": "={{ $json.primaryEmail }}", "type": "string" },
+            { "id": "w4", "name": "geoReadinessScore", "value": "={{ $json.geoReadinessScore }}", "type": "number" },
+            { "id": "w5", "name": "geoGrade", "value": "={{ $json.geoGrade }}", "type": "string" },
+            { "id": "w6", "name": "geoGapFlags", "value": "={{ ($json.geoGapFlags || []).join(', ') }}", "type": "string" },
+            { "id": "w7", "name": "outreachHook", "value": "={{ $json.outreachHook }}", "type": "string" }
+          ]
+        },
+        "options": {}
+      },
+      "id": "geo-format-warm-7",
+      "name": "Format Warm Monitor Row",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [1530, 400]
+    }
+  ],
+  "connections": {
+    "Run Manually": {
+      "main": [
+        [{ "node": "Set Prospect Domains & Agency Focus", "type": "main", "index": 0 }]
+      ]
+    },
+    "Weekly Monday Trigger": {
+      "main": [
+        [{ "node": "Set Prospect Domains & Agency Focus", "type": "main", "index": 0 }]
+      ]
+    },
+    "Set Prospect Domains & Agency Focus": {
+      "main": [
+        [{ "node": "Audit GEO AI Readiness via Apify", "type": "main", "index": 0 }]
+      ]
+    },
+    "Audit GEO AI Readiness via Apify": {
+      "main": [
+        [{ "node": "Keep Reachable Audited Domains", "type": "main", "index": 0 }]
+      ]
+    },
+    "Keep Reachable Audited Domains": {
+      "main": [
+        [{ "node": "Route Urgent GEO Gaps vs Warm", "type": "main", "index": 0 }]
+      ]
+    },
+    "Route Urgent GEO Gaps vs Warm": {
+      "main": [
+        [{ "node": "Format Urgent GEO Outreach Row", "type": "main", "index": 0 }],
+        [{ "node": "Format Warm Monitor Row", "type": "main", "index": 0 }]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "meta": {
+    "templateCredsSetupCompleted": false
+  },
+  "tags": []
+}
