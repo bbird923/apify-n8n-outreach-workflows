@@ -1,0 +1,271 @@
+{
+  "name": "Shopify Revenue-Leak Audit & Cold-Email Hook Pipeline (Apify + Routing)",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## Shopify Store Audit & Cold-Email Prep\n\n### How it works\nTakes a list of store domains, runs them through the `bbird923/shopify-outreach-audit-engine` Apify Actor (HTTP + DNS only, no headless browser), and splits confirmed Shopify stores into hot (`icpScore >= 70`) and warm buckets.\n\nEach output row includes ad pixels decoded from Shopify's `webPixelsConfigList` sandbox (Meta, TikTok, Google Ads, Pinterest, Snap, Reddit), detected email/SMS/review apps, median price and out-of-stock % from `/products.json`, DNS MX/SPF/DMARC status, `robots.txt` AI crawler rules, public emails, and a plain-fact `outreachHook`.\n\n### Setup\n1. Grab an Apify API token (a free account works for testing: https://apify.com/bbird923/shopify-outreach-audit-engine).\n2. Open the **Audit Shopify Stores via Apify** node and set up a **Header Auth** credential:\n   - Name: `Authorization`\n   - Value: `Bearer YOUR_APIFY_API_TOKEN`\n3. Swap out the sample domains in **Set Prospect Domains & Persona** (or wire it to a Google Sheet / CRM node).\n4. Attach Google Sheets, HubSpot, Slack, Instantly, or Smartlead to the two final Set nodes.\n\n### Customization\n- Switch `agencyPersona` between `klaviyo_retention`, `cro_conversion`, `paid_media`, `seo_geo`, or `general` depending on what you pitch.\n- Change the `icpScore >= 70` check in **Route Hot vs Warm Prospects** if you want stricter or looser filtering.",
+        "height": 540,
+        "width": 420,
+        "color": 3
+      },
+      "id": "sticky-overview-0",
+      "name": "Sticky Note - Overview",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [-280, 40]
+    },
+    {
+      "parameters": {
+        "content": "### Step 1: Triggers & Target List\nRun manually for ad-hoc prospecting or enable the weekly schedule to monitor fresh Shopify lead lists automatically.",
+        "height": 340,
+        "width": 460,
+        "color": 7
+      },
+      "id": "sticky-step1",
+      "name": "Sticky Note - Step 1",
+      "typeVersion": 1,
+      "position": [180, 140]
+    },
+    {
+      "parameters": {
+        "content": "### Step 2: Run Storefront Audit\nCalls `bbird923/shopify-outreach-audit-engine` on Apify (pay-per-event, $5 / 1,000 stores). Pulls pixels, apps, OOS %, DMARC status, and public emails.",
+        "height": 340,
+        "width": 320,
+        "color": 7
+      },
+      "id": "sticky-step2",
+      "name": "Sticky Note - Step 2",
+      "typeVersion": 1,
+      "position": [670, 140]
+    },
+    {
+      "parameters": {
+        "content": "### Step 3: Filter & Split by Score\nDrops non-Shopify domains, splits Hot (`icpScore >= 70`) vs Warm leads, and formats flat fields for Sheets or cold-email tools.",
+        "height": 420,
+        "width": 740,
+        "color": 7
+      },
+      "id": "sticky-step3",
+      "name": "Sticky Note - Step 3",
+      "typeVersion": 1,
+      "position": [1020, 100]
+    },
+    {
+      "parameters": {},
+      "id": "manual-trigger-1",
+      "name": "Run Manually",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [220, 260]
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "weeks",
+              "triggerAtDay": [1],
+              "triggerAtHour": 9
+            }
+          ]
+        }
+      },
+      "id": "schedule-trigger-1b",
+      "name": "Weekly Monday Trigger",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [220, 380],
+      "disabled": true
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "domains-list",
+              "name": "domains",
+              "value": "={{ ['allbirds.com', 'brooklinen.com', 'colourpop.com'] }}",
+              "type": "array"
+            },
+            {
+              "id": "persona",
+              "name": "agencyPersona",
+              "value": "klaviyo_retention",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "set-targets-2",
+      "name": "Set Prospect Domains & Persona",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [440, 310]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.apify.com/v2/acts/bbird923~shopify-outreach-audit-engine/run-sync-get-dataset-items",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"domains\": {{ JSON.stringify($json.domains) }},\n  \"agencyPersona\": \"{{ $json.agencyPersona }}\",\n  \"onlyShopifyStores\": true,\n  \"minIcpScore\": 0,\n  \"checkProductPage\": true,\n  \"checkContactPage\": true,\n  \"checkDnsEmailAuth\": true,\n  \"checkAiReadiness\": true\n}",
+        "options": {
+          "timeout": 120000
+        }
+      },
+      "id": "apify-audit-3",
+      "name": "Audit Shopify Stores via Apify",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [760, 310]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "confirmed-shopify",
+              "leftValue": "={{ $json.isShopify }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "filter-shopify-4",
+      "name": "Keep Confirmed Shopify Stores",
+      "type": "n8n-nodes-base.filter",
+      "typeVersion": 2,
+      "position": [1070, 310]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "hot-icp",
+              "leftValue": "={{ $json.icpScore }}",
+              "rightValue": 70,
+              "operator": {
+                "type": "number",
+                "operation": "gte"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "route-tier-5",
+      "name": "Route Hot vs Warm Prospects",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [1290, 310]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            { "id": "h1", "name": "priority", "value": "HOT_OUTREACH", "type": "string" },
+            { "id": "h2", "name": "domain", "value": "={{ $json.domain }}", "type": "string" },
+            { "id": "h3", "name": "primaryEmail", "value": "={{ $json.primaryEmail }}", "type": "string" },
+            { "id": "h4", "name": "icpScore", "value": "={{ $json.icpScore }}", "type": "number" },
+            { "id": "h5", "name": "icpTier", "value": "={{ $json.icpTier }}", "type": "string" },
+            { "id": "h6", "name": "outreachHook", "value": "={{ $json.outreachHook }}", "type": "string" },
+            { "id": "h7", "name": "pitchAngle", "value": "={{ $json.recommendedPitchAngle }}", "type": "string" },
+            { "id": "h8", "name": "leakFlags", "value": "={{ ($json.leakFlags || []).join(', ') }}", "type": "string" },
+            { "id": "h9", "name": "adPixels", "value": "={{ ($json.adPixels || []).join(', ') }}", "type": "string" },
+            { "id": "h10", "name": "emailPlatforms", "value": "={{ ($json.emailPlatforms || []).join(', ') }}", "type": "string" },
+            { "id": "h11", "name": "medianPrice", "value": "={{ $json.medianPrice }}", "type": "number" },
+            { "id": "h12", "name": "outOfStockPct", "value": "={{ $json.outOfStockRatioPct }}", "type": "number" },
+            { "id": "h13", "name": "hasDmarc", "value": "={{ $json.hasDmarc }}", "type": "boolean" }
+          ]
+        },
+        "options": {}
+      },
+      "id": "format-hot-6",
+      "name": "Format Hot Prospect Cold-Email Row",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [1530, 220]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            { "id": "w1", "name": "priority", "value": "WARM_NURTURE", "type": "string" },
+            { "id": "w2", "name": "domain", "value": "={{ $json.domain }}", "type": "string" },
+            { "id": "w3", "name": "primaryEmail", "value": "={{ $json.primaryEmail }}", "type": "string" },
+            { "id": "w4", "name": "icpScore", "value": "={{ $json.icpScore }}", "type": "number" },
+            { "id": "w5", "name": "leakFlags", "value": "={{ ($json.leakFlags || []).join(', ') }}", "type": "string" },
+            { "id": "w6", "name": "auditSummaryMarkdown", "value": "={{ $json.auditSummaryMarkdown }}", "type": "string" }
+          ]
+        },
+        "options": {}
+      },
+      "id": "format-warm-7",
+      "name": "Format Warm Nurture Row",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [1530, 400]
+    }
+  ],
+  "connections": {
+    "Run Manually": {
+      "main": [
+        [{ "node": "Set Prospect Domains & Persona", "type": "main", "index": 0 }]
+      ]
+    },
+    "Weekly Monday Trigger": {
+      "main": [
+        [{ "node": "Set Prospect Domains & Persona", "type": "main", "index": 0 }]
+      ]
+    },
+    "Set Prospect Domains & Persona": {
+      "main": [
+        [{ "node": "Audit Shopify Stores via Apify", "type": "main", "index": 0 }]
+      ]
+    },
+    "Audit Shopify Stores via Apify": {
+      "main": [
+        [{ "node": "Keep Confirmed Shopify Stores", "type": "main", "index": 0 }]
+      ]
+    },
+    "Keep Confirmed Shopify Stores": {
+      "main": [
+        [{ "node": "Route Hot vs Warm Prospects", "type": "main", "index": 0 }]
+      ]
+    },
+    "Route Hot vs Warm Prospects": {
+      "main": [
+        [{ "node": "Format Hot Prospect Cold-Email Row", "type": "main", "index": 0 }],
+        [{ "node": "Format Warm Nurture Row", "type": "main", "index": 0 }]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "meta": {
+    "templateCredsSetupCompleted": false
+  }
+}
