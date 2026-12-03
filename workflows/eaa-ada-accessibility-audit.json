@@ -1,0 +1,278 @@
+{
+  "name": "EAA & ADA Website Accessibility Audit and Lead Routing (Apify)",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## EAA & ADA Accessibility Audit & Outreach Routing\n\n### How it works\nTakes a batch of website domains, runs them through the `bbird923/eaa-accessibility-outreach-auditor` Apify Actor (HTTP + DNS only, no headless browser), and splits audited domains into high-priority (`outreachPriorityScore >= 70`) and warm follow-up buckets.\n\nEach row checks WCAG 2.2 / EN 301 549 HTML signals (missing image alt ratio, unlabeled form inputs, empty links/buttons, skipped headings, disabled viewport zoom, missing accessibility statement), flags 19+ accessibility overlay widgets (accessiBe, UserWay, AudioEye, EqualWeb, etc.), detects EU market signals, verifies DNS MX/DMARC, and returns a fact-based `outreachHook`.\n\n### Setup\n1. Create a free or paid Apify account and copy your API token: https://apify.com/bbird923/eaa-accessibility-outreach-auditor\n2. Open the **Audit Websites for EAA/ADA via Apify** node and attach a **Header Auth** credential:\n   - Name: `Authorization`\n   - Value: `Bearer YOUR_APIFY_API_TOKEN`\n3. Replace the sample domains in **Set Target Domains & Persona** (or wire this node to Google Sheets, Airtable, or a CRM trigger).\n4. Connect Google Sheets, Slack, HubSpot, Instantly, or Smartlead to the two final formatting nodes.\n\n### Customization\n- Switch `agencyPersona` between `eaa_compliance_agency`, `ada_lawsuit_defense`, `web_redesign_agency`, or `general`.\n- Toggle `onlyWithOverlays` or `onlyEuTargeted` to `true` inside the HTTP Request body if you only want overlay sites or EU-targeted domains.",
+        "height": 560,
+        "width": 430,
+        "color": 3
+      },
+      "id": "eaa-sticky-overview",
+      "name": "Sticky Note - Overview",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [-290, 40]
+    },
+    {
+      "parameters": {
+        "content": "### Step 1: Triggers & Prospect Domains\nRun manually for one-off prospect batches or enable the weekly schedule to audit new agency lead lists automatically.",
+        "height": 340,
+        "width": 460,
+        "color": 7
+      },
+      "id": "eaa-sticky-step1",
+      "name": "Sticky Note - Step 1",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [180, 140]
+    },
+    {
+      "parameters": {
+        "content": "### Step 2: Run Accessibility & Overlay Audit\nCalls `bbird923/eaa-accessibility-outreach-auditor` on Apify (pay-per-event, $5 / 1,000 sites). Returns WCAG metrics, overlay detections, EU exposure, and public emails.",
+        "height": 340,
+        "width": 320,
+        "color": 7
+      },
+      "id": "eaa-sticky-step2",
+      "name": "Sticky Note - Step 2",
+      "typeVersion": 1,
+      "position": [670, 140]
+    },
+    {
+      "parameters": {
+        "content": "### Step 3: Filter & Split by Compliance Risk\nKeeps reachable sites (`status === \"ok\"`), splits high-priority prospects (`outreachPriorityScore >= 70`) from warm leads, and formats flat outreach rows.",
+        "height": 420,
+        "width": 740,
+        "color": 7
+      },
+      "id": "eaa-sticky-step3",
+      "name": "Sticky Note - Step 3",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [1020, 100]
+    },
+    {
+      "parameters": {},
+      "id": "eaa-manual-1",
+      "name": "Run Manually",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [220, 260]
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "weeks",
+              "triggerAtDay": [1],
+              "triggerAtHour": 9
+            }
+          ]
+        }
+      },
+      "id": "eaa-schedule-1b",
+      "name": "Weekly Monday Trigger",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [220, 380],
+      "disabled": true
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "domains-list",
+              "name": "domains",
+              "value": "={{ ['mvmt.com', 'www.wmf.com', 'fissler.com'] }}",
+              "type": "array"
+            },
+            {
+              "id": "persona",
+              "name": "agencyPersona",
+              "value": "eaa_compliance_agency",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "eaa-set-targets-2",
+      "name": "Set Target Domains & Persona",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [440, 310]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.apify.com/v2/acts/bbird923~eaa-accessibility-outreach-auditor/run-sync-get-dataset-items",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"domains\": {{ JSON.stringify($json.domains) }},\n  \"agencyPersona\": \"{{ $json.agencyPersona }}\",\n  \"onlyWithOverlays\": false,\n  \"onlyEuTargeted\": false,\n  \"minOutreachScore\": 0,\n  \"checkContactPage\": true,\n  \"checkDnsEmailAuth\": true\n}",
+        "options": {
+          "timeout": 120000
+        }
+      },
+      "id": "eaa-apify-3",
+      "name": "Audit Websites for EAA/ADA via Apify",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [760, 310]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "status-ok",
+              "leftValue": "={{ $json.status }}",
+              "rightValue": "ok",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "eaa-filter-4",
+      "name": "Keep Successfully Audited Sites",
+      "type": "n8n-nodes-base.filter",
+      "typeVersion": 2,
+      "position": [1070, 310]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "hot-score",
+              "leftValue": "={{ $json.outreachPriorityScore }}",
+              "rightValue": 70,
+              "operator": {
+                "type": "number",
+                "operation": "gte"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "eaa-route-5",
+      "name": "Route High-Risk vs Warm Leads",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [1290, 310]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            { "id": "h1", "name": "priority", "value": "HIGH_RISK_OUTREACH", "type": "string" },
+            { "id": "h2", "name": "domain", "value": "={{ $json.domain }}", "type": "string" },
+            { "id": "h3", "name": "primaryEmail", "value": "={{ $json.primaryEmail }}", "type": "string" },
+            { "id": "h4", "name": "outreachPriorityScore", "value": "={{ $json.outreachPriorityScore }}", "type": "number" },
+            { "id": "h5", "name": "outreachTier", "value": "={{ $json.outreachTier }}", "type": "string" },
+            { "id": "h6", "name": "accessibilityScore", "value": "={{ $json.accessibilityScore }}", "type": "number" },
+            { "id": "h7", "name": "hasAccessibilityOverlay", "value": "={{ $json.hasAccessibilityOverlay }}", "type": "boolean" },
+            { "id": "h8", "name": "detectedOverlays", "value": "={{ ($json.detectedOverlays || []).join(', ') }}", "type": "string" },
+            { "id": "h9", "name": "isEuTargetedSignal", "value": "={{ $json.isEuTargetedSignal }}", "type": "boolean" },
+            { "id": "h10", "name": "hasAccessibilityStatementLink", "value": "={{ $json.hasAccessibilityStatementLink }}", "type": "boolean" },
+            { "id": "h11", "name": "imagesMissingAlt", "value": "={{ $json.imagesMissingAlt }}", "type": "number" },
+            { "id": "h12", "name": "inputsMissingLabel", "value": "={{ $json.inputsMissingLabel }}", "type": "number" },
+            { "id": "h13", "name": "riskFlags", "value": "={{ ($json.riskFlags || []).join(', ') }}", "type": "string" },
+            { "id": "h14", "name": "outreachHook", "value": "={{ $json.outreachHook }}", "type": "string" },
+            { "id": "h15", "name": "pitchAngle", "value": "={{ $json.recommendedPitchAngle }}", "type": "string" },
+            { "id": "h16", "name": "cmsPlatform", "value": "={{ $json.cmsPlatform }}", "type": "string" }
+          ]
+        },
+        "options": {}
+      },
+      "id": "eaa-format-hot-6",
+      "name": "Format High-Risk Outreach Row",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [1530, 220]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            { "id": "w1", "name": "priority", "value": "WARM_FOLLOWUP", "type": "string" },
+            { "id": "w2", "name": "domain", "value": "={{ $json.domain }}", "type": "string" },
+            { "id": "w3", "name": "primaryEmail", "value": "={{ $json.primaryEmail }}", "type": "string" },
+            { "id": "w4", "name": "outreachPriorityScore", "value": "={{ $json.outreachPriorityScore }}", "type": "number" },
+            { "id": "w5", "name": "accessibilityScore", "value": "={{ $json.accessibilityScore }}", "type": "number" },
+            { "id": "w6", "name": "riskFlags", "value": "={{ ($json.riskFlags || []).join(', ') }}", "type": "string" },
+            { "id": "w7", "name": "outreachHook", "value": "={{ $json.outreachHook }}", "type": "string" }
+          ]
+        },
+        "options": {}
+      },
+      "id": "eaa-format-warm-7",
+      "name": "Format Warm Nurture Row",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [1530, 400]
+    }
+  ],
+  "connections": {
+    "Run Manually": {
+      "main": [
+        [{ "node": "Set Target Domains & Persona", "type": "main", "index": 0 }]
+      ]
+    },
+    "Weekly Monday Trigger": {
+      "main": [
+        [{ "node": "Set Target Domains & Persona", "type": "main", "index": 0 }]
+      ]
+    },
+    "Set Target Domains & Persona": {
+      "main": [
+        [{ "node": "Audit Websites for EAA/ADA via Apify", "type": "main", "index": 0 }]
+      ]
+    },
+    "Audit Websites for EAA/ADA via Apify": {
+      "main": [
+        [{ "node": "Keep Successfully Audited Sites", "type": "main", "index": 0 }]
+      ]
+    },
+    "Keep Successfully Audited Sites": {
+      "main": [
+        [{ "node": "Route High-Risk vs Warm Leads", "type": "main", "index": 0 }]
+      ]
+    },
+    "Route High-Risk vs Warm Leads": {
+      "main": [
+        [{ "node": "Format High-Risk Outreach Row", "type": "main", "index": 0 }],
+        [{ "node": "Format Warm Nurture Row", "type": "main", "index": 0 }]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "meta": {
+    "templateCredsSetupCompleted": false
+  },
+  "tags": []
+}
