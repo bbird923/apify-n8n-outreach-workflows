@@ -1,0 +1,450 @@
+{
+  "name": "US Law Firm Intake & PPC Ad-Leak Audit (Apify)",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## US Law Firm Intake & PPC Leak Audit Pipeline\n\n### How it works\nAudits a batch of domains (or Google Maps Scraper URLs) with the `bbird923/law-firm-intake-leak-auditor` Apify Actor (pure async HTTP + DNS, no headless browser), drops non-matching domains, and splits hot prospects (`icpScore >= 70`) from warm leads.\n\nAudits US law firms across 59+ legal intake, CRM, 24/7 live chat, and call tracking tools (Clio, Lawmatics, Filevine, Smith.ai, Ngage, ApexChat, CallRail), flags high-CPC PPC ads without 24/7 intake chat or case forms, missing Spanish, Attorney schema, and DMARC.\n\n### Setup\n1. Grab an Apify API token (free tier works for testing): https://apify.com/bbird923/law-firm-intake-leak-auditor\n2. Open **Run Audit via Apify** and configure a **Header Auth** credential:\n   - Name: `Authorization`\n   - Value: `Bearer YOUR_APIFY_API_TOKEN`\n3. Swap the sample domains in **Set Target Domains & Persona** (or wire Google Maps Scraper / Google Sheets / CRM output).\n4. Connect Google Sheets, HubSpot, Slack, Instantly, or Smartlead to the two final Set nodes.\n\n### Customization\n- Switch `agencyPersona` between law_firm_ppc_intake, ai_intake_receptionist, legal_seo_geo, legal_web_redesign, or general.",
+        "height": 540,
+        "width": 430,
+        "color": 3
+      },
+      "id": "law-sticky-0",
+      "name": "Sticky Note - Overview",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -290,
+        40
+      ]
+    },
+    {
+      "parameters": {
+        "content": "### Step 1: Triggers & Domain Batch\nRun manually for fresh prospect lists or enable the weekly schedule.",
+        "height": 340,
+        "width": 460,
+        "color": 7
+      },
+      "id": "law-sticky-1",
+      "name": "Sticky Note - Step 1",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        180,
+        140
+      ]
+    },
+    {
+      "parameters": {
+        "content": "### Step 2: Run Zero-Browser Audit\nCalls `bbird923/law-firm-intake-leak-auditor` on Apify (pay-per-event, $6 / 1,000 law firms). Unreachable or filtered sites are free.",
+        "height": 340,
+        "width": 320,
+        "color": 7
+      },
+      "id": "law-sticky-2",
+      "name": "Sticky Note - Step 2",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        670,
+        140
+      ]
+    },
+    {
+      "parameters": {
+        "content": "### Step 3: Filter & Route by ICP Score\nDrops non-matching domains, splits Hot (`icpScore >= 70`) vs Warm leads, and formats flat CRM-ready rows.",
+        "height": 420,
+        "width": 740,
+        "color": 7
+      },
+      "id": "law-sticky-3",
+      "name": "Sticky Note - Step 3",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1020,
+        100
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "law-manual-1",
+      "name": "Run Manually",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        220,
+        260
+      ]
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "weeks",
+              "triggerAtDay": [
+                1
+              ],
+              "triggerAtHour": 9
+            }
+          ]
+        }
+      },
+      "id": "law-schedule-1b",
+      "name": "Weekly Monday Trigger",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        220,
+        380
+      ],
+      "disabled": true
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "domains-list",
+              "name": "domains",
+              "value": "={{ ['goldbergandrosen.com', 'cellinolaw.com', 'murthy.com'] }}",
+              "type": "array"
+            },
+            {
+              "id": "persona",
+              "name": "agencyPersona",
+              "value": "law_firm_ppc_intake",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "law-set-2",
+      "name": "Set Target Domains & Persona",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        440,
+        310
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.apify.com/v2/acts/bbird923~law-firm-intake-leak-auditor/run-sync-get-dataset-items",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"domains\": {{ JSON.stringify($json.domains) }},\n  \"agencyPersona\": \"{{ $json.agencyPersona }}\",\n  \"onlyLawFirms\": true,\n  \"minIcpScore\": 0,\n  \"checkContactPage\": true,\n  \"checkDnsEmailAuth\": true\n}",
+        "options": {
+          "timeout": 120000
+        }
+      },
+      "id": "law-apify-3",
+      "name": "Run Audit via Apify",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        760,
+        310
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "match-industry",
+              "leftValue": "={{ $json.isLawFirmDetected }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "law-filter-4",
+      "name": "Keep Confirmed Law Firms",
+      "type": "n8n-nodes-base.filter",
+      "typeVersion": 2,
+      "position": [
+        1070,
+        310
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "hot-icp",
+              "leftValue": "={{ $json.icpScore }}",
+              "rightValue": 70,
+              "operator": {
+                "type": "number",
+                "operation": "gte"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "law-route-5",
+      "name": "Route Hot vs Warm Prospects",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1290,
+        310
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "h1",
+              "name": "priority",
+              "value": "HOT_LAWFIRM_OUTREACH",
+              "type": "string"
+            },
+            {
+              "id": "h2",
+              "name": "domain",
+              "value": "={{ $json.domain }}",
+              "type": "string"
+            },
+            {
+              "id": "h3",
+              "name": "primaryEmail",
+              "value": "={{ $json.primaryEmail }}",
+              "type": "string"
+            },
+            {
+              "id": "h4",
+              "name": "icpScore",
+              "value": "={{ $json.icpScore }}",
+              "type": "number"
+            },
+            {
+              "id": "h5",
+              "name": "icpTier",
+              "value": "={{ $json.icpTier }}",
+              "type": "string"
+            },
+            {
+              "id": "h6",
+              "name": "leakFlags",
+              "value": "={{ ($json.leakFlags || []).join(', ') }}",
+              "type": "string"
+            },
+            {
+              "id": "h7",
+              "name": "outreachHook",
+              "value": "={{ $json.outreachHook }}",
+              "type": "string"
+            },
+            {
+              "id": "h8",
+              "name": "pitchAngle",
+              "value": "={{ $json.recommendedPitchAngle }}",
+              "type": "string"
+            },
+            {
+              "id": "h9",
+              "name": "primaryPracticeArea",
+              "value": "={{ $json.primaryPracticeArea }}",
+              "type": "string"
+            },
+            {
+              "id": "h10",
+              "name": "hasPaidAds",
+              "value": "={{ $json.hasPaidAds }}",
+              "type": "boolean"
+            },
+            {
+              "id": "h11",
+              "name": "hasLiveChat",
+              "value": "={{ $json.hasLiveChat }}",
+              "type": "boolean"
+            },
+            {
+              "id": "h12",
+              "name": "hasCaseEvalForm",
+              "value": "={{ $json.hasCaseEvalForm }}",
+              "type": "boolean"
+            },
+            {
+              "id": "h13",
+              "name": "hasCallTracking",
+              "value": "={{ $json.hasCallTracking }}",
+              "type": "boolean"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "law-hot-6",
+      "name": "Format Hot Outreach Row",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1530,
+        220
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "w1",
+              "name": "priority",
+              "value": "WARM_LAWFIRM_NURTURE",
+              "type": "string"
+            },
+            {
+              "id": "w2",
+              "name": "domain",
+              "value": "={{ $json.domain }}",
+              "type": "string"
+            },
+            {
+              "id": "w3",
+              "name": "primaryEmail",
+              "value": "={{ $json.primaryEmail }}",
+              "type": "string"
+            },
+            {
+              "id": "w4",
+              "name": "icpScore",
+              "value": "={{ $json.icpScore }}",
+              "type": "number"
+            },
+            {
+              "id": "w5",
+              "name": "leakFlags",
+              "value": "={{ ($json.leakFlags || []).join(', ') }}",
+              "type": "string"
+            },
+            {
+              "id": "w6",
+              "name": "outreachHook",
+              "value": "={{ $json.outreachHook }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "law-warm-7",
+      "name": "Format Warm Nurture Row",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1530,
+        400
+      ]
+    }
+  ],
+  "connections": {
+    "Run Manually": {
+      "main": [
+        [
+          {
+            "node": "Set Target Domains & Persona",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Weekly Monday Trigger": {
+      "main": [
+        [
+          {
+            "node": "Set Target Domains & Persona",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Set Target Domains & Persona": {
+      "main": [
+        [
+          {
+            "node": "Run Audit via Apify",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Run Audit via Apify": {
+      "main": [
+        [
+          {
+            "node": "Keep Confirmed Law Firms",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Keep Confirmed Law Firms": {
+      "main": [
+        [
+          {
+            "node": "Route Hot vs Warm Prospects",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Route Hot vs Warm Prospects": {
+      "main": [
+        [
+          {
+            "node": "Format Hot Outreach Row",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Format Warm Nurture Row",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "meta": {
+    "templateCredsSetupCompleted": false
+  },
+  "tags": []
+}
