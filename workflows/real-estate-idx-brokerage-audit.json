@@ -1,0 +1,450 @@
+{
+  "name": "Real Estate IDX & Brokerage Lead-Leak Audit (Apify)",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## Real Estate IDX & Brokerage Audit Pipeline\n\n### How it works\nAudits a batch of domains (or Google Maps Scraper URLs) with the `bbird923/real-estate-idx-brokerage-auditor` Apify Actor (pure async HTTP + DNS, no headless browser), drops non-matching domains, and splits hot prospects (`icpScore >= 70`) from warm leads.\n\nAudits North American real estate brokerages across 59+ IDX, MLS, and CRM platforms (IDX Broker, Showcase IDX, Sierra Interactive, Ylopo, kvCORE, Follow Up Boss), flags missing home valuation funnels, portal traffic leaks, DMARC, and verified emails.\n\n### Setup\n1. Grab an Apify API token (free tier works for testing): https://apify.com/bbird923/real-estate-idx-brokerage-auditor\n2. Open **Run Audit via Apify** and configure a **Header Auth** credential:\n   - Name: `Authorization`\n   - Value: `Bearer YOUR_APIFY_API_TOKEN`\n3. Swap the sample domains in **Set Target Domains & Persona** (or wire Google Maps Scraper / Google Sheets / CRM output).\n4. Connect Google Sheets, HubSpot, Slack, Instantly, or Smartlead to the two final Set nodes.\n\n### Customization\n- Switch `agencyPersona` between idx_website_agency, real_estate_ppc_ads, crm_ai_follow_up, seo_geo_agency, or general.",
+        "height": 540,
+        "width": 430,
+        "color": 3
+      },
+      "id": "idx-sticky-0",
+      "name": "Sticky Note - Overview",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -290,
+        40
+      ]
+    },
+    {
+      "parameters": {
+        "content": "### Step 1: Triggers & Domain Batch\nRun manually for fresh prospect lists or enable the weekly schedule.",
+        "height": 340,
+        "width": 460,
+        "color": 7
+      },
+      "id": "idx-sticky-1",
+      "name": "Sticky Note - Step 1",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        180,
+        140
+      ]
+    },
+    {
+      "parameters": {
+        "content": "### Step 2: Run Zero-Browser Audit\nCalls `bbird923/real-estate-idx-brokerage-auditor` on Apify (pay-per-event, $5 / 1,000 brokerages). Unreachable or filtered sites are free.",
+        "height": 340,
+        "width": 320,
+        "color": 7
+      },
+      "id": "idx-sticky-2",
+      "name": "Sticky Note - Step 2",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        670,
+        140
+      ]
+    },
+    {
+      "parameters": {
+        "content": "### Step 3: Filter & Route by ICP Score\nDrops non-matching domains, splits Hot (`icpScore >= 70`) vs Warm leads, and formats flat CRM-ready rows.",
+        "height": 420,
+        "width": 740,
+        "color": 7
+      },
+      "id": "idx-sticky-3",
+      "name": "Sticky Note - Step 3",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1020,
+        100
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "idx-manual-1",
+      "name": "Run Manually",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        220,
+        260
+      ]
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "weeks",
+              "triggerAtDay": [
+                1
+              ],
+              "triggerAtHour": 9
+            }
+          ]
+        }
+      },
+      "id": "idx-schedule-1b",
+      "name": "Weekly Monday Trigger",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        220,
+        380
+      ],
+      "disabled": true
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "domains-list",
+              "name": "domains",
+              "value": "={{ ['hiltonhyland.com', 'cervera.com', 'sarahbernardrealestate.com'] }}",
+              "type": "array"
+            },
+            {
+              "id": "persona",
+              "name": "agencyPersona",
+              "value": "idx_website_agency",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "idx-set-2",
+      "name": "Set Target Domains & Persona",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        440,
+        310
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.apify.com/v2/acts/bbird923~real-estate-idx-brokerage-auditor/run-sync-get-dataset-items",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"domains\": {{ JSON.stringify($json.domains) }},\n  \"agencyPersona\": \"{{ $json.agencyPersona }}\",\n  \"onlyRealEstateSites\": true,\n  \"minIcpScore\": 0,\n  \"checkContactPage\": true,\n  \"checkDnsEmailAuth\": true\n}",
+        "options": {
+          "timeout": 120000
+        }
+      },
+      "id": "idx-apify-3",
+      "name": "Run Audit via Apify",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        760,
+        310
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "match-industry",
+              "leftValue": "={{ $json.isRealEstateBrokerage }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "idx-filter-4",
+      "name": "Keep Confirmed Real Estate Sites",
+      "type": "n8n-nodes-base.filter",
+      "typeVersion": 2,
+      "position": [
+        1070,
+        310
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "hot-icp",
+              "leftValue": "={{ $json.icpScore }}",
+              "rightValue": 70,
+              "operator": {
+                "type": "number",
+                "operation": "gte"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "idx-route-5",
+      "name": "Route Hot vs Warm Prospects",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1290,
+        310
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "h1",
+              "name": "priority",
+              "value": "HOT_BROKERAGE_OUTREACH",
+              "type": "string"
+            },
+            {
+              "id": "h2",
+              "name": "domain",
+              "value": "={{ $json.domain }}",
+              "type": "string"
+            },
+            {
+              "id": "h3",
+              "name": "primaryEmail",
+              "value": "={{ $json.primaryEmail }}",
+              "type": "string"
+            },
+            {
+              "id": "h4",
+              "name": "icpScore",
+              "value": "={{ $json.icpScore }}",
+              "type": "number"
+            },
+            {
+              "id": "h5",
+              "name": "icpTier",
+              "value": "={{ $json.icpTier }}",
+              "type": "string"
+            },
+            {
+              "id": "h6",
+              "name": "leakFlags",
+              "value": "={{ ($json.leakFlags || []).join(', ') }}",
+              "type": "string"
+            },
+            {
+              "id": "h7",
+              "name": "outreachHook",
+              "value": "={{ $json.outreachHook }}",
+              "type": "string"
+            },
+            {
+              "id": "h8",
+              "name": "pitchAngle",
+              "value": "={{ $json.recommendedPitchAngle }}",
+              "type": "string"
+            },
+            {
+              "id": "h9",
+              "name": "brokerageSegment",
+              "value": "={{ $json.brokerageSegment }}",
+              "type": "string"
+            },
+            {
+              "id": "h10",
+              "name": "hasIdxEngine",
+              "value": "={{ $json.hasIdxEngine }}",
+              "type": "boolean"
+            },
+            {
+              "id": "h11",
+              "name": "idxMlsEngines",
+              "value": "={{ ($json.idxMlsEngines || []).join(', ') }}",
+              "type": "string"
+            },
+            {
+              "id": "h12",
+              "name": "realEstatePlatformsCrm",
+              "value": "={{ ($json.realEstatePlatformsCrm || []).join(', ') }}",
+              "type": "string"
+            },
+            {
+              "id": "h13",
+              "name": "adPixels",
+              "value": "={{ ($json.adPixels || []).join(', ') }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "idx-hot-6",
+      "name": "Format Hot Outreach Row",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1530,
+        220
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "w1",
+              "name": "priority",
+              "value": "WARM_BROKERAGE_NURTURE",
+              "type": "string"
+            },
+            {
+              "id": "w2",
+              "name": "domain",
+              "value": "={{ $json.domain }}",
+              "type": "string"
+            },
+            {
+              "id": "w3",
+              "name": "primaryEmail",
+              "value": "={{ $json.primaryEmail }}",
+              "type": "string"
+            },
+            {
+              "id": "w4",
+              "name": "icpScore",
+              "value": "={{ $json.icpScore }}",
+              "type": "number"
+            },
+            {
+              "id": "w5",
+              "name": "leakFlags",
+              "value": "={{ ($json.leakFlags || []).join(', ') }}",
+              "type": "string"
+            },
+            {
+              "id": "w6",
+              "name": "outreachHook",
+              "value": "={{ $json.outreachHook }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "idx-warm-7",
+      "name": "Format Warm Nurture Row",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1530,
+        400
+      ]
+    }
+  ],
+  "connections": {
+    "Run Manually": {
+      "main": [
+        [
+          {
+            "node": "Set Target Domains & Persona",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Weekly Monday Trigger": {
+      "main": [
+        [
+          {
+            "node": "Set Target Domains & Persona",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Set Target Domains & Persona": {
+      "main": [
+        [
+          {
+            "node": "Run Audit via Apify",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Run Audit via Apify": {
+      "main": [
+        [
+          {
+            "node": "Keep Confirmed Real Estate Sites",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Keep Confirmed Real Estate Sites": {
+      "main": [
+        [
+          {
+            "node": "Route Hot vs Warm Prospects",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Route Hot vs Warm Prospects": {
+      "main": [
+        [
+          {
+            "node": "Format Hot Outreach Row",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Format Warm Nurture Row",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "meta": {
+    "templateCredsSetupCompleted": false
+  },
+  "tags": []
+}
