@@ -1,0 +1,24 @@
+domain,geoReadinessScore,geoGrade,aiSearchAccessRatePct,blockedAiSearchBots,blockedAiTrainingBots,hasLlmsTxt,llmsTxtCompliant,isJsOnlyShell,visibleWordCount,schemaTypes,dmarcPolicy
+zapier.com,96,A,100.0,,,True,True,False,4264,"Organization, ImageObject, PostalAddress, Person, WebSite, WebPage, SoftwareApplication, CreativeWork, FAQPage, Question, Answer",reject
+datadoghq.com,93,A,100.0,,,True,True,False,1868,"WebSite, SearchAction, EntryPoint, Organization, Person, PostalAddress, ImageObject, Offer, QuantitativeValue, SoftwareApplication",reject
+postman.com,92,A,100.0,,Bytespider,True,True,False,1210,"Organization, ContactPoint, PostalAddress, Person, ItemList, SiteNavigationElement",quarantine
+apify.com,88,B,100.0,,,True,True,False,1578,"Organization, ImageObject, PostalAddress, ContactPoint, WebSite, SoftwareApplication, Offer, CreativeWork",reject
+supabase.com,88,B,100.0,,,True,True,False,1356,"Organization, ImageObject, ContactPoint, PostalAddress, WebSite, SoftwareApplication, Service, OfferCatalog, Offer",reject
+cloudflare.com,87,B,100.0,,,True,True,False,1170,"Organization, WebSite, SearchAction, WebPage",reject
+stripe.com,87,B,100.0,,,True,True,False,2025,"WebSite, Organization, Person, ImageObject, ContactPoint, Place, PostalAddress",reject
+webflow.com,86,B,100.0,,,True,True,False,2828,"Organization, ImageObject, Person, OrganizationRole, PostalAddress, ContactPoint, WebSite, SoftwareApplication, BusinessAudience, Review, AggregateRating, WebPage, WebContent, Audience, WebPageElement, Action, EntryPoint, RegisterAction, CommunicateAction",reject
+sentry.io,85,B,100.0,,,True,True,False,2593,"WebPage, Organization, PostalAddress",reject
+notion.com,82,B,100.0,,,True,False,False,378,"Organization, WebSite, SoftwareApplication, Offer",reject
+brooklinen.com,81,B,100.0,,,True,False,False,770,"Organization, WebSite, SearchAction, ItemList, ListItem, Product",quarantine
+colourpop.com,81,B,100.0,,,True,False,False,4044,"Organization, WebSite, SearchAction",reject
+n8n.io,80,B,100.0,,,True,True,False,1475,Organization,reject
+shopify.com,78,B,100.0,,,True,True,False,1100,,reject
+allbirds.com,75,C,100.0,,,True,False,False,14836,,quarantine
+github.com,72,C,100.0,,Bytespider,True,True,False,1200,,quarantine
+linear.app,72,C,100.0,,,True,True,False,1475,,reject
+slack.com,72,C,100.0,,,True,True,False,1985,,reject
+anthropic.com,71,C,100.0,,,False,False,False,324,Organization,reject
+techcrunch.com,68,C,100.0,,"GPTBot, ClaudeBot, anthropic-ai, CCBot, Bytespider",False,False,False,1765,"CollectionPage, BreadcrumbList, ListItem, WebSite, SearchAction, EntryPoint, PropertyValueSpecification, Organization, ImageObject",reject
+figma.com,65,C,100.0,,"GPTBot, ClaudeBot, Google-Extended, CCBot, Bytespider",False,False,False,648,"Organization, ContactPoint",quarantine
+airtable.com,61,D,100.0,,,False,False,False,1182,,reject
+openai.com,54,D,100.0,,,False,False,False,506,,reject
